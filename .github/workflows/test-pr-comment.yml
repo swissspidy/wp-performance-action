@@ -6,6 +6,10 @@ on: # rebuild any PRs and main branch changes
     - main
     - 'releases/*'
 
+permissions:
+  contents: read
+  pull-requests: write
+
 jobs:
   basic:
     name: 'Run tests'
@@ -21,5 +25,4 @@ jobs:
           /
           /sample-page/
         create-comment: true
-        github-token: ${{ secrets.PR_COMMENT_TOKEN }}
         repetitions: 5
