@@ -4,10 +4,6 @@ on:
     pull_request:
         types: [opened, reopened, synchronize]
 
-concurrency:
-    group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
-    cancel-in-progress: true
-
 permissions:
     contents: write
     pull-requests: write
@@ -16,6 +12,11 @@ jobs:
     dependabot:
         name: Auto-merge
         runs-on: ubuntu-latest
+        # Cancel stale runs for the same PR. Scoped to this job only, so a stale
+        # run can never cancel the disable-auto-merge job below.
+        concurrency:
+            group: ${{ github.workflow }}-auto-merge-${{ github.event.pull_request.number }}
+            cancel-in-progress: true
         if: ${{ github.actor == 'dependabot[bot]' && github.event.pull_request.user.login == 'dependabot[bot]' && github.repository_owner == 'swissspidy' }}
         steps:
             - name: Dependabot metadata
