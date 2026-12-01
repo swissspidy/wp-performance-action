@@ -1,15 +1,42 @@
 version: 2
 updates:
-- package-ecosystem: github-actions
-  directory: /
-  schedule:
-    interval: monthly
+  # GitHub Actions used by the workflows and by the composite action (action.yml).
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    # Let new releases settle for a few days before proposing them.
+    cooldown:
+      default-days: 7
+    groups:
+      # One PR per month for all action bumps, including major versions.
+      github-actions:
+        patterns:
+          - '*'
 
-- package-ecosystem: npm
-  directory: /env
-  schedule:
-    interval: monthly
-  groups:
-    wp-packages:
-      patterns:
-        - '@wordpress/*'
+  # Packages that power the test environment.
+  - package-ecosystem: npm
+    directory: /env
+    schedule:
+      interval: monthly
+    # Let new releases settle for a few days before proposing them.
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
+    groups:
+      # @wordpress/* packages are released together and should move together.
+      wp-packages:
+        patterns:
+          - '@wordpress/*'
+      # Everything else that is not a major bump goes into a single PR.
+      npm-minor-patch:
+        patterns:
+          - '*'
+        update-types:
+          - minor
+          - patch
+      # Security fixes are grouped as well, so they arrive as one PR.
+      npm-security:
+        applies-to: security-updates
+        patterns:
+          - '*'

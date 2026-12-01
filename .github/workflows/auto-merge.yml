@@ -1,6 +1,8 @@
 name: Dependabot auto-merge
 
-on: pull_request
+on:
+    pull_request:
+        types: [opened, reopened, synchronize]
 
 permissions:
     contents: write
@@ -10,6 +12,11 @@ jobs:
     dependabot:
         name: Auto-merge
         runs-on: ubuntu-latest
+        # Cancel stale runs for the same PR. Scoped to this job only, so a stale
+        # run can never cancel the disable-auto-merge job below.
+        concurrency:
+            group: ${{ github.workflow }}-auto-merge-${{ github.event.pull_request.number }}
+            cancel-in-progress: true
         if: ${{ github.actor == 'dependabot[bot]' && github.event.pull_request.user.login == 'dependabot[bot]' && github.repository_owner == 'swissspidy' }}
         steps:
             - name: Dependabot metadata
@@ -18,6 +25,10 @@ jobs:
               with:
                   github-token: ${{ secrets.GITHUB_TOKEN }}
 
+            # Prefers a PAT (a Dependabot secret named WORKFLOWS_TOKEN) so that the merge
+            # triggers follow-up workflows, e.g. the push to main. Falls back to
+            # GITHUB_TOKEN, which requires "Allow GitHub Actions to create and approve
+            # pull requests" to be enabled in the repository settings.
             - name: Approve and enable auto-merge for minor/patch updates and GitHub Actions
               if: ${{ steps.metadata.outputs.update-type == 'version-update:semver-minor' || steps.metadata.outputs.update-type == 'version-update:semver-patch' || steps.metadata.outputs.package-ecosystem == 'github_actions' }}
               # Bind both actions to the commit that triggered this run, so a run that
@@ -30,7 +41,7 @@ jobs:
                   PR_NUMBER: ${{ github.event.pull_request.number }}
                   HEAD_SHA: ${{ github.event.pull_request.head.sha }}
                   REPO: ${{ github.repository }}
-                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  GH_TOKEN: ${{ secrets.WORKFLOWS_TOKEN || secrets.GITHUB_TOKEN }}
 
     # If anyone other than Dependabot pushes to a Dependabot PR, turn off any
     # auto-merge that an earlier run enabled, so the human change gets a review.
@@ -48,4 +59,4 @@ jobs:
                   fi
               env:
                   PR_URL: ${{ github.event.pull_request.html_url }}
-                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  GH_TOKEN: ${{ secrets.WORKFLOWS_TOKEN || secrets.GITHUB_TOKEN }}
