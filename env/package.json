@@ -21,7 +21,7 @@
 	},
 	"devDependencies": {
 		"@wordpress/scripts": "^37.2.0",
-		"eslint-plugin-playwright": "^2.12.1",
+		"eslint-plugin-playwright": "^2.12.2",
 		"prettier": "npm:wp-prettier@^3.0.3"
 	},
 	"scripts": {
