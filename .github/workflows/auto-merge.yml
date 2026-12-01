@@ -24,18 +24,23 @@ jobs:
               with:
                   github-token: ${{ secrets.GITHUB_TOKEN }}
 
-            # GitHub Actions is not permitted to approve pull requests in this
-            # repository, and no approving review is required to merge into main.
-            # Auto-merge only waits for the required status checks to pass.
-            - name: Enable auto-merge for minor/patch updates and GitHub Actions
+            # Prefers a PAT (a Dependabot secret named WORKFLOWS_TOKEN) so that the merge
+            # triggers follow-up workflows, e.g. the push to main. Falls back to
+            # GITHUB_TOKEN, which requires "Allow GitHub Actions to create and approve
+            # pull requests" to be enabled in the repository settings.
+            - name: Approve and enable auto-merge for minor/patch updates and GitHub Actions
               if: ${{ steps.metadata.outputs.update-type == 'version-update:semver-minor' || steps.metadata.outputs.update-type == 'version-update:semver-patch' || steps.metadata.outputs.package-ecosystem == 'github_actions' }}
-              # Bind auto-merge to the commit that triggered this run, so a run that
-              # finishes late can't merge a newer, human-pushed revision.
-              run: gh pr merge --auto --squash --match-head-commit "$HEAD_SHA" "$PR_URL"
+              # Bind both actions to the commit that triggered this run, so a run that
+              # finishes late can't approve or merge a newer, human-pushed revision.
+              run: |
+                  gh api --method POST "repos/$REPO/pulls/$PR_NUMBER/reviews" -f event=APPROVE -f commit_id="$HEAD_SHA"
+                  gh pr merge --auto --squash --match-head-commit "$HEAD_SHA" "$PR_URL"
               env:
                   PR_URL: ${{ github.event.pull_request.html_url }}
+                  PR_NUMBER: ${{ github.event.pull_request.number }}
                   HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  REPO: ${{ github.repository }}
+                  GH_TOKEN: ${{ secrets.WORKFLOWS_TOKEN || secrets.GITHUB_TOKEN }}
 
     # If anyone other than Dependabot pushes to a Dependabot PR, turn off any
     # auto-merge that an earlier run enabled, so the human change gets a review.
@@ -53,4 +58,4 @@ jobs:
                   fi
               env:
                   PR_URL: ${{ github.event.pull_request.html_url }}
-                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  GH_TOKEN: ${{ secrets.WORKFLOWS_TOKEN || secrets.GITHUB_TOKEN }}
