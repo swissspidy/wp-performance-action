@@ -1,6 +1,12 @@
 name: Dependabot auto-merge
 
-on: pull_request
+on:
+    pull_request:
+        types: [opened, reopened, synchronize]
+
+concurrency:
+    group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+    cancel-in-progress: true
 
 permissions:
     contents: write
@@ -18,18 +24,17 @@ jobs:
               with:
                   github-token: ${{ secrets.GITHUB_TOKEN }}
 
-            - name: Approve and enable auto-merge for minor/patch updates and GitHub Actions
+            # GitHub Actions is not permitted to approve pull requests in this
+            # repository, and no approving review is required to merge into main.
+            # Auto-merge only waits for the required status checks to pass.
+            - name: Enable auto-merge for minor/patch updates and GitHub Actions
               if: ${{ steps.metadata.outputs.update-type == 'version-update:semver-minor' || steps.metadata.outputs.update-type == 'version-update:semver-patch' || steps.metadata.outputs.package-ecosystem == 'github_actions' }}
-              # Bind both actions to the commit that triggered this run, so a run that
-              # finishes late can't approve or merge a newer, human-pushed revision.
-              run: |
-                  gh api --method POST "repos/$REPO/pulls/$PR_NUMBER/reviews" -f event=APPROVE -f commit_id="$HEAD_SHA"
-                  gh pr merge --auto --squash --match-head-commit "$HEAD_SHA" "$PR_URL"
+              # Bind auto-merge to the commit that triggered this run, so a run that
+              # finishes late can't merge a newer, human-pushed revision.
+              run: gh pr merge --auto --squash --match-head-commit "$HEAD_SHA" "$PR_URL"
               env:
                   PR_URL: ${{ github.event.pull_request.html_url }}
-                  PR_NUMBER: ${{ github.event.pull_request.number }}
                   HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-                  REPO: ${{ github.repository }}
                   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
     # If anyone other than Dependabot pushes to a Dependabot PR, turn off any
